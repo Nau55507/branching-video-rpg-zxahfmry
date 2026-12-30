@@ -1,0 +1,1150 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>INTERACTIVE RPG // 副社長、休みます風 プロトタイプ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;900&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      background-color: #ffffff;
+      color: #000000;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* スイス・スタイルのシャープなボタン＆トランジション */
+    .swiss-btn {
+      border: 2px solid #000000;
+      background-color: #ffffff;
+      color: #000000;
+      transition: background-color 0.15s ease, color 0.15s ease, transform 0.05s ease;
+    }
+    .swiss-btn:hover {
+      background-color: #000000;
+      color: #ffffff;
+    }
+    .swiss-btn:active {
+      transform: translateY(1px);
+    }
+    .swiss-btn-primary {
+      border: 2px solid #000000;
+      background-color: #000000;
+      color: #ffffff;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .swiss-btn-primary:hover {
+      background-color: #ffffff;
+      color: #000000;
+    }
+    /* 動画終了後の選択肢フェードイン */
+    @keyframes fadeInUp {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .fade-in-up {
+      animation: fadeInUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    /* 通知トースト */
+    @keyframes toastIn {
+      0% { opacity: 0; transform: translate(-50%, -12px); }
+      15% { opacity: 1; transform: translate(-50%, 0); }
+      85% { opacity: 1; transform: translate(-50%, 0); }
+      100% { opacity: 0; transform: translate(-50%, -12px); }
+    }
+    .toast-anim {
+      animation: toastIn 3s ease forwards;
+    }
+    /* 点滅ドット */
+    @keyframes blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+    .blink-dot {
+      animation: blink 1s infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between selection:bg-black selection:text-white">
+
+  <!-- 隠しコマンド取得時のトースト通知 -->
+  <div id="toast" class="hidden fixed top-16 left-1/2 z-50 border-2 border-black bg-black text-white px-6 py-3 font-bold tracking-wider text-sm uppercase shadow-[4px_4px_0_0_#000000]">
+    ITEM ACQUIRED : 耳栓を取得した！
+  </div>
+
+  <!-- 上部：スイス・スタイル ミニマルステータスバー -->
+  <header class="w-full border-b-2 border-black bg-white sticky top-0 z-40">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- 左側：シーン番号＆死亡カウント -->
+      <div class="flex flex-wrap items-center gap-4 text-xs sm:text-sm font-bold tracking-wider">
+        <div class="flex items-center gap-1.5">
+          <span class="text-neutral-500">SCENE</span>
+          <span id="status-scene" class="px-1.5 py-0.5 border border-black bg-black text-white font-mono">TITLE</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-neutral-500">DEATH</span>
+          <span id="status-death" class="font-mono text-base leading-none">0</span>
+          <span class="text-neutral-400 font-mono text-xs">/ 3</span>
+        </div>
+      </div>
+
+      <!-- 右側：セーブ / ロード / デバッグリセット -->
+      <div class="flex items-center gap-2">
+        <button id="btn-save" type="button" class="text-xs font-bold tracking-wider border border-black px-3 py-1 hover:bg-black hover:text-white transition-colors cursor-pointer">
+          セーブ
+        </button>
+        <button id="btn-load" type="button" class="text-xs font-bold tracking-wider border border-black px-3 py-1 hover:bg-black hover:text-white transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed" disabled>
+          ロード
+        </button>
+        <button id="btn-reset-all" type="button" class="text-xs font-bold tracking-wider border border-black px-3 py-1 hover:bg-black hover:text-white transition-colors cursor-pointer">
+          状態をリセット
+        </button>
+      </div>
+    </div>
+
+    <!-- 耳栓取得後に出現する専用トグルバー -->
+    <div id="earplugs-bar" class="hidden border-t-2 border-black bg-neutral-100">
+      <div class="max-w-5xl mx-auto px-4 py-2 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-2 text-xs sm:text-sm font-bold tracking-wider">
+          <span class="inline-block w-2 h-2 bg-black"></span>
+          <span>ITEM : 耳栓（装備中のみ「引き受ける」で発狂を無効化）</span>
+        </div>
+        <button id="btn-toggle-earplugs" type="button" class="swiss-btn px-4 py-1 text-xs sm:text-sm font-black tracking-wider cursor-pointer">
+          耳栓：未使用
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- メインコンテンツエリア -->
+  <main class="flex-1 w-full max-w-4xl mx-auto px-4 py-8 sm:py-12 flex flex-col justify-center">
+
+    <!-- スタート画面 -->
+    <section id="view-title" class="border-2 border-black p-8 sm:p-14 bg-white">
+      <p class="text-xs font-bold tracking-[0.2em] uppercase text-neutral-500 mb-4">
+        INTERACTIVE BRANCHING VIDEO RPG // PROTOTYPE
+      </p>
+      <h1 class="text-3xl sm:text-5xl font-black tracking-tight leading-tight mb-6">
+        分岐動画 RPG<br>ダミープロトタイプ
+      </h1>
+      <p class="text-sm sm:text-base text-neutral-700 leading-relaxed mb-10 max-w-2xl">
+        オモコロチャンネル「副社長、休みます」風のインタラクティブ分岐動画サイト。<br>
+        動画の疑似再生が終了すると、次の選択肢がフェードインして出現します。
+      </p>
+      <div class="flex flex-wrap items-center gap-4">
+        <button id="btn-start" type="button" class="swiss-btn-primary px-8 py-4 text-sm sm:text-base font-black tracking-wider cursor-pointer">
+          ゲームスタート（01.mp4へ） →
+        </button>
+      </div>
+    </section>
+
+    <!-- 動画プレーヤー（実動画対応＋ダミー再生フォールバック）＆ 選択肢ビュー -->
+    <section id="view-player" class="hidden flex-col gap-6">
+      <!-- 動画枠 -->
+      <div class="w-full border-2 border-black bg-black text-white relative aspect-video flex flex-col justify-between overflow-hidden select-none">
+        <!-- 実動画プレーヤー -->
+        <video id="real-video" class="hidden absolute inset-0 w-full h-full object-contain bg-black" playsinline controls></video>
+
+        <!-- ダミー表示（動画ファイル未配置時や読み込み前に表示） -->
+        <div id="dummy-overlay" class="relative z-10 w-full h-full flex flex-col justify-between p-5 sm:p-8">
+          <!-- 上部：RECインジケーター & スキップボタン -->
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 text-xs font-mono tracking-widest text-neutral-300">
+              <span id="player-dot" class="inline-block w-2 h-2 bg-white blink-dot"></span>
+              <span id="player-status-label">PLAYING</span>
+              <span class="text-neutral-500">|</span>
+              <span id="player-file-label">01.mp4</span>
+            </div>
+            <button id="btn-skip" type="button" class="border border-white/60 text-white text-xs font-bold px-3 py-1 hover:bg-white hover:text-black transition-colors cursor-pointer">
+              動画をスキップ（即終了）
+            </button>
+          </div>
+
+          <!-- 中央：シーン番号と動画内容説明 -->
+          <div class="my-auto text-center px-2">
+            <div id="player-code" class="text-4xl sm:text-6xl font-black font-mono tracking-tighter mb-3">
+              01.mp4
+            </div>
+            <h2 id="player-title" class="text-lg sm:text-2xl font-bold tracking-tight mb-2">
+              説明動画
+            </h2>
+            <p id="player-desc" class="text-xs sm:text-sm text-neutral-300 max-w-xl mx-auto leading-relaxed">
+              中の人がお願いをする。
+            </p>
+          </div>
+
+          <!-- 下部：疑似再生プログレスバー -->
+          <div class="w-full">
+            <div class="flex justify-between text-[10px] font-mono text-neutral-400 mb-1.5">
+              <span id="player-time">00:00</span>
+              <span id="player-duration">00:03</span>
+            </div>
+            <div class="w-full h-1.5 bg-neutral-800 overflow-hidden">
+              <div id="player-progress" class="h-full bg-white w-0"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 選択肢エリア（動画終了後にフェードイン） -->
+      <div id="choices-container" class="hidden border-2 border-black p-6 bg-white">
+        <p id="choices-label" class="text-xs font-bold tracking-[0.2em] uppercase text-neutral-500 mb-4">
+          SELECT NEXT ACTION
+        </p>
+        <div id="choices-buttons" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- JSで動的生成 -->
+        </div>
+      </div>
+    </section>
+
+    <!-- MP3再生画面（ダミー：22の後に表示） -->
+    <section id="view-mp3" class="hidden border-2 border-black p-8 sm:p-10 bg-white">
+      <audio id="real-audio" src="ending.mp3" preload="auto"></audio>
+      <div class="flex items-center justify-between gap-2 mb-6">
+        <span class="text-xs font-bold tracking-[0.2em] uppercase text-neutral-500">AUDIO TRACK // TRUE ROUTE</span>
+        <button id="btn-skip-mp3" type="button" class="swiss-btn text-xs font-bold px-3 py-1 cursor-pointer">
+          音声をスキップ（即終了）
+        </button>
+      </div>
+      <div class="flex flex-col sm:flex-row items-start sm:items-center gap-6 mb-8">
+        <div class="w-20 h-20 border-2 border-black bg-black text-white flex items-center justify-center font-mono font-black text-xl shrink-0">
+          MP3
+        </div>
+        <div>
+          <h2 class="text-2xl sm:text-3xl font-black tracking-tight mb-1">ending.mp3</h2>
+          <p class="text-sm text-neutral-600">怪盗を撃破した後に流れる音声トラック。聴き終わるとエンドロールへ進みます。</p>
+        </div>
+      </div>
+      <div class="w-full h-3 border-2 border-black bg-neutral-100 overflow-hidden mb-2">
+        <div id="mp3-progress" class="h-full bg-black w-0"></div>
+      </div>
+      <div class="flex justify-between text-xs font-mono text-neutral-500 mb-6">
+        <span id="mp3-time">00:00</span>
+        <span>00:03</span>
+      </div>
+      <div id="mp3-after" class="hidden fade-in-up">
+        <button id="btn-to-credits" type="button" class="swiss-btn-primary w-full sm:w-auto px-8 py-4 text-sm font-black tracking-wider cursor-pointer">
+          エンドロール（24.mp4）へ進む →
+        </button>
+      </div>
+    </section>
+
+    <!-- ゲームオーバー画面 -->
+    <section id="view-gameover" class="hidden border-2 border-black p-8 sm:p-12 bg-black text-white">
+      <p class="text-xs font-bold tracking-[0.25em] uppercase text-neutral-400 mb-3">
+        GAME OVER
+      </p>
+      <h2 id="gameover-title" class="text-3xl sm:text-5xl font-black tracking-tight mb-4">
+        死亡しました
+      </h2>
+      <p id="gameover-desc" class="text-sm sm:text-base text-neutral-300 leading-relaxed mb-8">
+        ゲームオーバーになりました。
+      </p>
+
+      <!-- 2回死亡後に出現するさりげないヒント -->
+      <div id="gameover-hint" class="hidden border border-white/30 bg-white/5 p-4 mb-8 text-xs sm:text-sm text-neutral-300 leading-relaxed">
+        <span class="font-bold text-white tracking-wider uppercase block mb-1">HINT</span>
+        画面の左右を…… <span class="text-neutral-400">「右 → 右 → 左 → 右」の順番でクリック／タップすると何かが起きるかもしれない。</span>
+      </div>
+
+      <div class="flex flex-wrap gap-3">
+        <button id="btn-retry" type="button" class="border-2 border-white bg-white text-black px-8 py-3.5 text-sm font-black tracking-wider hover:bg-black hover:text-white transition-colors cursor-pointer">
+          やり直す（01.mp4へ）
+        </button>
+        <button id="btn-gameover-title" type="button" class="border-2 border-white/50 text-white px-6 py-3.5 text-sm font-bold tracking-wider hover:border-white transition-colors cursor-pointer">
+          最初の画面へ
+        </button>
+      </div>
+    </section>
+
+    <!-- エンディング / クリア画面 -->
+    <section id="view-ending" class="hidden border-2 border-black p-8 sm:p-12 bg-white">
+      <p id="ending-label" class="text-xs font-bold tracking-[0.25em] uppercase text-neutral-500 mb-3">
+        ENDING REACHED
+      </p>
+      <h2 id="ending-title" class="text-3xl sm:text-5xl font-black tracking-tight mb-4">
+        空が綺麗エンド
+      </h2>
+      <p id="ending-desc" class="text-sm sm:text-base text-neutral-700 leading-relaxed mb-8">
+        物語はここで終わった。
+      </p>
+      <button id="btn-ending-restart" type="button" class="swiss-btn-primary px-8 py-4 text-sm font-black tracking-wider cursor-pointer">
+        最初から遊ぶ
+      </button>
+    </section>
+
+  </main>
+
+  <!-- 下部：隠しコマンド入力ログ（プロトタイプ・テスト用） -->
+  <footer class="w-full border-t border-neutral-200 bg-neutral-50">
+    <div class="max-w-5xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-end gap-2 text-[11px] font-mono text-neutral-500">
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="flex items-center gap-1.5">
+          <span>入力中:</span>
+          <span id="konami-log" class="text-black font-bold">（なし）</span>
+        </div>
+        <button id="btn-reset-konami" type="button" class="border border-black text-black px-2 py-0.5 text-[10px] font-bold hover:bg-black hover:text-white transition-colors cursor-pointer">
+          コマンドリセット
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 定数・状態管理・DOM要素参照
+    // =========================================================================
+    const DUMMY_DURATION_MS = 3000;
+    const SECRET_SEQUENCE = ['右', '右', '左', '右'];
+
+    const state = {
+      scene: 'TITLE',
+      deathCount: 0,
+      hasEarplugs: false,
+      usingEarplugs: false,
+      hasTempleAlly: false,
+      hasIwata: false,
+      cameFromHome: false,
+      escapeCount: 0,
+      inputLog: [],
+      isPlaying: false,
+      playbackTimer: null,
+      playbackRaf: null
+    };
+
+    const els = {
+      toast: document.getElementById('toast'),
+      statusScene: document.getElementById('status-scene'),
+      statusDeath: document.getElementById('status-death'),
+      btnSave: document.getElementById('btn-save'),
+      btnLoad: document.getElementById('btn-load'),
+      btnResetAll: document.getElementById('btn-reset-all'),
+      earplugsBar: document.getElementById('earplugs-bar'),
+      btnToggleEarplugs: document.getElementById('btn-toggle-earplugs'),
+
+      viewTitle: document.getElementById('view-title'),
+      viewPlayer: document.getElementById('view-player'),
+      viewMp3: document.getElementById('view-mp3'),
+      viewGameover: document.getElementById('view-gameover'),
+      viewEnding: document.getElementById('view-ending'),
+
+      btnStart: document.getElementById('btn-start'),
+
+      realVideo: document.getElementById('real-video'),
+      realAudio: document.getElementById('real-audio'),
+      dummyOverlay: document.getElementById('dummy-overlay'),
+      playerDot: document.getElementById('player-dot'),
+      playerStatusLabel: document.getElementById('player-status-label'),
+      playerFileLabel: document.getElementById('player-file-label'),
+      btnSkip: document.getElementById('btn-skip'),
+      playerCode: document.getElementById('player-code'),
+      playerTitle: document.getElementById('player-title'),
+      playerDesc: document.getElementById('player-desc'),
+      playerTime: document.getElementById('player-time'),
+      playerDuration: document.getElementById('player-duration'),
+      playerProgress: document.getElementById('player-progress'),
+
+      choicesContainer: document.getElementById('choices-container'),
+      choicesLabel: document.getElementById('choices-label'),
+      choicesButtons: document.getElementById('choices-buttons'),
+
+      btnSkipMp3: document.getElementById('btn-skip-mp3'),
+      mp3Progress: document.getElementById('mp3-progress'),
+      mp3Time: document.getElementById('mp3-time'),
+      mp3After: document.getElementById('mp3-after'),
+      btnToCredits: document.getElementById('btn-to-credits'),
+
+      gameoverTitle: document.getElementById('gameover-title'),
+      gameoverDesc: document.getElementById('gameover-desc'),
+      gameoverHint: document.getElementById('gameover-hint'),
+      btnRetry: document.getElementById('btn-retry'),
+      btnGameoverTitle: document.getElementById('btn-gameover-title'),
+
+      endingLabel: document.getElementById('ending-label'),
+      endingTitle: document.getElementById('ending-title'),
+      endingDesc: document.getElementById('ending-desc'),
+      btnEndingRestart: document.getElementById('btn-ending-restart'),
+
+      konamiLog: document.getElementById('konami-log'),
+      btnResetKonami: document.getElementById('btn-reset-konami')
+    };
+
+    // =========================================================================
+    // シーン定義（全24本＋02a/02b）
+    // =========================================================================
+    const SCENES = {
+      '01': {
+        file: '01.mp4',
+        title: '説明動画',
+        desc: '中の人がお願いをする。「引き受ける」か「引き受けない」か選んでください。',
+        choices: [
+          {
+            label: '引き受ける',
+            action: () => {
+              if (state.hasEarplugs && state.usingEarplugs) {
+                playScene('04');
+              } else {
+                triggerMadness();
+              }
+            }
+          },
+          {
+            label: '引き受けない',
+            action: () => triggerMadness()
+          }
+        ]
+      },
+      '02a': {
+        file: '02a.mp4',
+        title: '発狂動画（1回目・通常版）',
+        desc: '中の人が発狂し、それを聞いたプレイヤーは死亡した。',
+        onEnd: () => triggerDeath('発狂を聞いて死亡した。', '02a')
+      },
+      '02b': {
+        file: '02b.mp4',
+        title: '発狂動画（2回目・特別版）',
+        desc: '中の人が発狂しながら、何か大事なことを伝えてきた。',
+        onEnd: () => triggerDeath('発狂を聞いて死亡した。（耳栓のヒントを得た）', '02b')
+      },
+      '03': {
+        file: '03.mp4',
+        title: '3回死亡専用動画（強制イベント）',
+        desc: '3回死亡したため強制的に再生される特別動画。視聴後、最初の画面へ戻ります。',
+        onEnd: () => {
+          resetAllState();
+        }
+      },
+      '04': {
+        file: '04.mp4',
+        title: '本編スタート',
+        desc: '耳栓で発狂を無効化して引き受けた！最初の3択へ進む。',
+        choices: [
+          { label: '海', action: () => playScene('07') },
+          { label: '散歩', action: () => playScene('05') },
+          {
+            label: '猫',
+            action: () => {
+              state.hasIwata = true;
+              state.cameFromHome = false;
+              playScene('06');
+            }
+          }
+        ]
+      },
+      '05': {
+        file: '05.mp4',
+        title: '散歩（空が綺麗エンド）',
+        desc: 'もう死んでもいいくらい空は綺麗だった。',
+        onEnd: () => showEnding('空が綺麗エンド', 'もう死んでもいいくらい空は綺麗だった。')
+      },
+      '06': {
+        file: '06.mp4',
+        title: '猫（通常・岩田が仲間になった）',
+        desc: '猫を追いかけると、PC画面に岩田が！岩田が仲間になった。',
+        choices: [
+          { label: '海', action: () => playScene('07') },
+          { label: '散歩', action: () => playScene('05') }
+        ]
+      },
+      '06b': {
+        file: '06b.mp4',
+        title: '猫（家ルート後・岩田が仲間になった）',
+        desc: '家ルート後に猫を選ぶと、岩田が仲間になり「原家／韓国」の分岐が出る。',
+        choices: [
+          { label: '原家に行く', action: () => playScene('15') },
+          { label: '韓国に行く', action: () => playScene('12') }
+        ]
+      },
+      '07': {
+        file: '07.mp4',
+        title: '海（人魚が登場）',
+        desc: '人魚が出てきた。歌うか歌わないか選ぶ。',
+        choices: [
+          { label: '歌う', action: () => playScene('09') },
+          { label: '歌わない', action: () => playScene('08') }
+        ]
+      },
+      '08': {
+        file: '08.mp4',
+        title: '歌わない',
+        desc: '人魚ルート失敗。',
+        onEnd: () => showGameOver('歌わなかった', '人魚の怒りに触れてゲームオーバーになった。')
+      },
+      '09': {
+        file: '09.mp4',
+        title: '歌う（成功）',
+        desc: '人魚が満足した。次の行動を選ぶ。',
+        choices: [
+          {
+            label: '寺に行って仲間を見つける',
+            action: () => {
+              state.hasTempleAlly = true;
+              playScene('10');
+            }
+          },
+          {
+            label: '家に帰る',
+            action: () => {
+              state.cameFromHome = true;
+              playScene('11');
+            }
+          }
+        ]
+      },
+      '10': {
+        file: '10.mp4',
+        title: '寺に行って仲間を見つける',
+        desc: '寺の仲間を取得した！次の行き先を選ぶ。',
+        choices: [
+          { label: '原家に行く', action: () => playScene('15') },
+          { label: '韓国に行く', action: () => playScene('12') }
+        ]
+      },
+      '11': {
+        file: '11.mp4',
+        title: '家に帰る',
+        desc: '家に帰ってきた。次はどうする？',
+        choices: [
+          {
+            label: '猫',
+            action: () => {
+              state.hasIwata = true;
+              state.cameFromHome = true;
+              playScene('06b');
+            }
+          },
+          { label: '散歩', action: () => playScene('05') }
+        ]
+      },
+      '12': {
+        file: '12.mp4',
+        title: '韓国に行く',
+        desc: '韓国に到着した。どこへ行く？',
+        choices: [
+          { label: '韓国アイドルを見に行く', action: () => playScene('13') },
+          { label: '魚屋に行く', action: () => playScene('14') }
+        ]
+      },
+      '13': {
+        file: '13.mp4',
+        title: '韓国アイドルを見に行く',
+        desc: '映像が流れた後に死亡した。',
+        onEnd: () => showGameOver('韓国アイドルルート', '映像が流れた後、ゲームオーバーになった。')
+      },
+      '14': {
+        file: '14.mp4',
+        title: '魚屋に行く',
+        desc: '映像が流れた後に死亡した。',
+        onEnd: () => showGameOver('魚屋ルート', '映像が流れた後、ゲームオーバーになった。')
+      },
+      '15': {
+        file: '15.mp4',
+        title: '原家に行く',
+        desc: '特殊な映像が流れた。尾﨑を起こすか起こさないか選ぶ。',
+        choices: [
+          { label: '尾﨑を起こす', action: () => playScene('16') },
+          { label: '尾﨑を起こさない', action: () => playScene('17') }
+        ]
+      },
+      '16': {
+        file: '16.mp4',
+        title: '尾﨑を起こす',
+        desc: '尾﨑に殺されてしまった！死亡カウントが1増える。',
+        onEnd: () => triggerDeath('尾﨑を起こして殺された。', '16')
+      },
+      '17': {
+        file: '17.mp4',
+        title: '尾﨑を起こさない',
+        desc: '特殊な演出が流れた。次の行動を選ぶ。',
+        choices: [
+          { label: '怪盗に挑む', action: () => playScene('19') },
+          { label: 'もっと尾﨑君のお話を聞きたい', action: () => playScene('18') }
+        ]
+      },
+      '18': {
+        file: '18.mp4',
+        title: 'もっと尾﨑君のお話を聞きたい',
+        desc: '話が長すぎてゲームオーバーになった。',
+        onEnd: () => showGameOver('尾﨑君のお話', 'もっとお話を聞いた結果、ゲームオーバーになった。')
+      },
+      '19': {
+        file: '19.mp4',
+        title: '怪盗に挑む',
+        desc: '怪盗の前に出た。どう戦う？',
+        choices: [
+          { label: 'チクチク言葉', action: () => playScene('20') },
+          {
+            label: '仲間と攻撃',
+            action: () => {
+              if (state.hasIwata) {
+                playScene('23');
+              } else {
+                playScene('22');
+              }
+            }
+          },
+          {
+            label: '逃げる',
+            action: () => {
+              state.escapeCount += 1;
+              if (state.escapeCount >= 2) {
+                showGameOver('逃げきれなかった', '2回逃げたためゲームオーバーになった。');
+              } else {
+                playScene('21');
+              }
+            }
+          }
+        ]
+      },
+      '20': {
+        file: '20.mp4',
+        title: 'チクチク言葉',
+        desc: '特殊な映像が流れてゲームオーバー。',
+        onEnd: () => showGameOver('チクチク言葉', '怪盗戦に敗北し、ゲームオーバーになった。')
+      },
+      '21': {
+        file: '21.mp4',
+        title: '逃げる（1回目）',
+        desc: '一度逃げたが、再び怪盗の前に戻ってきた。',
+        choices: [
+          { label: 'チクチク言葉', action: () => playScene('20') },
+          {
+            label: '仲間と攻撃',
+            action: () => {
+              if (state.hasIwata) {
+                playScene('23');
+              } else {
+                playScene('22');
+              }
+            }
+          },
+          {
+            label: '逃げる',
+            action: () => {
+              state.escapeCount += 1;
+              showGameOver('逃げきれなかった', '2回逃げたためゲームオーバーになった。');
+            }
+          }
+        ]
+      },
+      '22': {
+        file: '22.mp4',
+        title: '仲間と攻撃（正解ルート）',
+        desc: '怪盗を撃破した！MP3再生画面へ進む。',
+        onEnd: () => showMp3Screen()
+      },
+      '23': {
+        file: '23.mp4',
+        title: '仲間と攻撃（岩田がいるバッドルート）',
+        desc: '猫ルートで岩田が仲間になっていたため、エンディングではない動画に飛ばされた！',
+        onEnd: () => showGameOver('バッドルート（岩田の罠）', '岩田を仲間にした状態で怪盗に挑んだためゲームオーバーになった。')
+      },
+      '24': {
+        file: '24.mp4',
+        title: 'エンドロール',
+        desc: 'ending.mp3を聴き終え、エンドロールが流れた。',
+        onEnd: () => showEnding('TRUE END（全クリ）', 'すべての謎を解き明かし、エンドロールを見終えた！')
+      }
+    };
+
+    // =========================================================================
+    // 共通UI・状態更新ヘルパー
+    // =========================================================================
+    function stopTimers() {
+      if (state.playbackTimer) {
+        clearTimeout(state.playbackTimer);
+        state.playbackTimer = null;
+      }
+      if (state.playbackRaf) {
+        cancelAnimationFrame(state.playbackRaf);
+        state.playbackRaf = null;
+      }
+      if (els.realAudio) {
+        els.realAudio.pause();
+        els.realAudio.onended = null;
+        els.realAudio.onerror = null;
+        els.realAudio.ontimeupdate = null;
+      }
+      if (els.realVideo) {
+        els.realVideo.pause();
+        els.realVideo.onended = null;
+        els.realVideo.onerror = null;
+        els.realVideo.ontimeupdate = null;
+        els.realVideo.onloadedmetadata = null;
+        els.realVideo.onclick = null;
+      }
+      state.isPlaying = false;
+    }
+
+    function showToast(message) {
+      els.toast.textContent = message;
+      els.toast.classList.remove('hidden', 'toast-anim');
+      void els.toast.offsetWidth; // reflow
+      els.toast.classList.add('toast-anim');
+      setTimeout(() => {
+        els.toast.classList.add('hidden');
+      }, 3000);
+    }
+
+    function updateStatusBar() {
+      els.statusScene.textContent = state.scene;
+      els.statusDeath.textContent = String(state.deathCount);
+
+      if (state.hasEarplugs) {
+        els.earplugsBar.classList.remove('hidden');
+        els.btnToggleEarplugs.textContent = state.usingEarplugs ? '耳栓：使用中' : '耳栓：未使用';
+        els.btnToggleEarplugs.className = state.usingEarplugs
+          ? 'swiss-btn-primary px-4 py-1 text-xs sm:text-sm font-black tracking-wider cursor-pointer'
+          : 'swiss-btn px-4 py-1 text-xs sm:text-sm font-black tracking-wider cursor-pointer';
+      } else {
+        els.earplugsBar.classList.add('hidden');
+      }
+    }
+
+    function showView(viewEl) {
+      stopTimers();
+      [els.viewTitle, els.viewPlayer, els.viewMp3, els.viewGameover, els.viewEnding].forEach((v) => {
+        v.classList.add('hidden');
+        v.classList.remove('flex');
+      });
+      viewEl.classList.remove('hidden');
+      if (viewEl === els.viewPlayer) {
+        viewEl.classList.add('flex');
+      }
+    }
+
+    function resetRunFlags() {
+      // 1周分のフラグだけ初期化（死亡回数・耳栓は引き継ぐ）
+      state.hasTempleAlly = false;
+      state.hasIwata = false;
+      state.cameFromHome = false;
+      state.escapeCount = 0;
+    }
+
+    function showTitle() {
+      state.scene = 'TITLE';
+      showView(els.viewTitle);
+      updateStatusBar();
+    }
+
+    function triggerMadness() {
+      if (state.deathCount === 0) {
+        playScene('02a');
+      } else if (state.deathCount === 1) {
+        playScene('02b');
+      } else {
+        state.deathCount += 1;
+        updateStatusBar();
+        playScene('03');
+      }
+    }
+
+    function triggerDeath(reasonText) {
+      state.deathCount += 1;
+      updateStatusBar();
+      if (state.deathCount >= 3) {
+        playScene('03');
+      } else {
+        showGameOver('死亡しました', reasonText);
+      }
+    }
+
+    function showGameOver(title, desc) {
+      state.scene = 'GAMEOVER';
+      els.gameoverTitle.textContent = title;
+      els.gameoverDesc.textContent = desc;
+      if (state.deathCount >= 2 && !state.hasEarplugs) {
+        els.gameoverHint.classList.remove('hidden');
+      } else {
+        els.gameoverHint.classList.add('hidden');
+      }
+      showView(els.viewGameover);
+      updateStatusBar();
+    }
+
+    function showEnding(title, desc) {
+      state.scene = 'ENDING';
+      els.endingTitle.textContent = title;
+      els.endingDesc.textContent = desc;
+      showView(els.viewEnding);
+      updateStatusBar();
+    }
+
+    function playScene(sceneId) {
+      const scene = SCENES[sceneId];
+      if (!scene) return;
+
+      state.scene = scene.file;
+      showView(els.viewPlayer);
+      updateStatusBar();
+
+      els.playerFileLabel.textContent = scene.file;
+      els.playerCode.textContent = scene.file;
+      els.playerTitle.textContent = scene.title;
+      els.playerDesc.textContent = scene.desc;
+      els.playerStatusLabel.textContent = 'PLAYING';
+      els.playerDot.classList.add('blink-dot');
+      els.playerProgress.style.width = '0%';
+      els.playerTime.textContent = '00:00';
+      els.playerDuration.textContent = '00:03';
+
+      els.choicesContainer.classList.add('hidden');
+      els.choicesContainer.classList.remove('fade-in-up');
+      els.choicesButtons.innerHTML = '';
+
+      state.isPlaying = true;
+
+      const finishPlayback = () => {
+        if (!state.isPlaying) return;
+        stopTimers();
+        els.playerProgress.style.width = '100%';
+        if (els.realVideo.duration) els.playerTime.textContent = els.playerDuration.textContent;
+        els.playerStatusLabel.textContent = 'ENDED';
+        els.playerDot.classList.remove('blink-dot');
+
+        const choiceList = typeof scene.getChoices === 'function' ? scene.getChoices() : scene.choices;
+        if (choiceList && choiceList.length > 0) {
+          choiceList.forEach((choice) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'swiss-btn w-full text-left px-5 py-4 text-sm sm:text-base font-bold tracking-wide cursor-pointer';
+            btn.textContent = choice.label;
+            btn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              choice.action();
+            });
+            els.choicesButtons.appendChild(btn);
+          });
+          els.choicesContainer.classList.remove('hidden');
+          els.choicesContainer.classList.add('fade-in-up');
+        } else if (typeof scene.onEnd === 'function') {
+          scene.onEnd();
+        }
+      };
+
+      els.btnSkip.onclick = (e) => {
+        e.stopPropagation();
+        finishPlayback();
+      };
+
+      // 実動画ファイルの読み込みを試み、失敗したらダミー再生にフォールバック
+      const startDummyPlayback = () => {
+        els.realVideo.classList.add('hidden');
+        els.dummyOverlay.classList.remove('hidden');
+        const startTime = performance.now();
+        const step = (now) => {
+          if (!state.isPlaying) return;
+          const elapsed = now - startTime;
+          const ratio = Math.min(1, elapsed / DUMMY_DURATION_MS);
+          els.playerProgress.style.width = `${ratio * 100}%`;
+          els.playerTime.textContent = `00:0${Math.floor(ratio * 3)}`;
+          if (ratio < 1) {
+            state.playbackRaf = requestAnimationFrame(step);
+          } else {
+            finishPlayback();
+          }
+        };
+        state.playbackRaf = requestAnimationFrame(step);
+      };
+
+      let dummyStarted = false;
+      const startDummyOnce = () => {
+        if (dummyStarted || !state.isPlaying) return;
+        dummyStarted = true;
+        startDummyPlayback();
+      };
+      const fmt = (sec) => {
+        if (!isFinite(sec)) return '00:00';
+        const m = Math.floor(sec / 60);
+        const ss = Math.floor(sec % 60);
+        return String(m).padStart(2, '0') + ':' + String(ss).padStart(2, '0');
+      };
+      els.realVideo.src = scene.file;
+      els.realVideo.classList.remove('hidden');
+      els.dummyOverlay.classList.add('hidden');
+      els.realVideo.onended = () => finishPlayback();
+      els.realVideo.onerror = () => startDummyOnce();
+      els.realVideo.onloadedmetadata = () => {
+        els.playerDuration.textContent = fmt(els.realVideo.duration);
+      };
+      els.realVideo.ontimeupdate = () => {
+        if (els.realVideo.duration) {
+          els.playerProgress.style.width = (els.realVideo.currentTime / els.realVideo.duration * 100) + '%';
+          els.playerTime.textContent = fmt(els.realVideo.currentTime);
+        }
+      };
+      els.realVideo.onclick = () => {
+        if (els.realVideo.paused) {
+          els.realVideo.play().then(() => {
+            els.playerStatusLabel.textContent = 'PLAYING';
+          }).catch(() => startDummyOnce());
+        }
+      };
+      els.realVideo.play().catch(() => {
+        // ファイルがあるのに自動再生だけ止められた場合は、クリック再生を待つ。
+        // ファイル自体がない場合は error 側でダミー再生に落ちる。
+        if (els.realVideo.readyState >= 2) {
+          els.playerStatusLabel.textContent = 'CLICK VIDEO TO PLAY';
+        } else {
+          setTimeout(() => {
+            if (state.isPlaying && els.realVideo.readyState < 2) startDummyOnce();
+          }, 1200);
+        }
+      });
+    }
+
+    function showMp3Screen() {
+      state.scene = 'ending.mp3';
+      showView(els.viewMp3);
+      updateStatusBar();
+
+      els.mp3Progress.style.width = '0%';
+      els.mp3Time.textContent = '00:00';
+      els.mp3After.classList.add('hidden');
+
+      state.isPlaying = true;
+      const startTime = performance.now();
+
+      const finishMp3 = () => {
+        if (!state.isPlaying) return;
+        stopTimers();
+        els.mp3Progress.style.width = '100%';
+        els.mp3Time.textContent = '00:03';
+        els.mp3After.classList.remove('hidden');
+      };
+
+      els.btnSkipMp3.onclick = (e) => {
+        e.stopPropagation();
+        finishMp3();
+      };
+
+      let dummyStarted = false;
+      const startDummy = () => {
+        if (dummyStarted || !state.isPlaying) return;
+        dummyStarted = true;
+        const step = (now) => {
+          if (!state.isPlaying) return;
+          const elapsed = now - startTime;
+          const ratio = Math.min(1, elapsed / DUMMY_DURATION_MS);
+          els.mp3Progress.style.width = `${ratio * 100}%`;
+          els.mp3Time.textContent = `00:0${Math.floor(ratio * 3)}`;
+          if (ratio < 1) {
+            state.playbackRaf = requestAnimationFrame(step);
+          } else {
+            finishMp3();
+          }
+        };
+        state.playbackRaf = requestAnimationFrame(step);
+      };
+      els.realAudio.currentTime = 0;
+      els.realAudio.onended = () => finishMp3();
+      els.realAudio.onerror = () => startDummy();
+      els.realAudio.ontimeupdate = () => {
+        if (els.realAudio.duration) {
+          els.mp3Progress.style.width = (els.realAudio.currentTime / els.realAudio.duration * 100) + '%';
+          const sec = Math.floor(els.realAudio.currentTime);
+          els.mp3Time.textContent = String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
+        }
+      };
+      els.realAudio.play().catch(() => {
+        if (els.realAudio.readyState < 2) {
+          setTimeout(() => {
+            if (state.isPlaying && els.realAudio.readyState < 2) startDummy();
+          }, 1200);
+        }
+      });
+    }
+
+    // =========================================================================
+    // セーブ / ロード（インメモリ）
+    // =========================================================================
+    const SAVE_KEY = 'branching-video-rpg-save-v1';
+    let savedData = null;
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (raw) savedData = JSON.parse(raw);
+    } catch (e) { savedData = null; }
+
+    function updateLoadButton() {
+      if (savedData) {
+        els.btnLoad.disabled = false;
+      } else {
+        els.btnLoad.disabled = true;
+      }
+    }
+
+    function saveGame() {
+      // 現在のシーンIDを特定（ファイル名や状態名から逆引き）
+      let currentSceneId = state.scene;
+      if (state.scene.endsWith('.mp4')) {
+        const matched = Object.keys(SCENES).find((id) => SCENES[id].file === state.scene);
+        if (matched) currentSceneId = matched;
+      }
+      savedData = {
+        sceneId: currentSceneId,
+        deathCount: state.deathCount,
+        hasEarplugs: state.hasEarplugs,
+        usingEarplugs: state.usingEarplugs,
+        hasTempleAlly: state.hasTempleAlly,
+        hasIwata: state.hasIwata,
+        cameFromHome: state.cameFromHome,
+        escapeCount: state.escapeCount
+      };
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(savedData)); } catch (e) {}
+      updateLoadButton();
+      showToast('SAVED : 現在の状態をセーブしました');
+    }
+
+    function loadGame() {
+      if (!savedData) return;
+      state.deathCount = savedData.deathCount;
+      state.hasEarplugs = savedData.hasEarplugs;
+      state.usingEarplugs = savedData.usingEarplugs;
+      state.hasTempleAlly = savedData.hasTempleAlly;
+      state.hasIwata = savedData.hasIwata;
+      state.cameFromHome = savedData.cameFromHome;
+      state.escapeCount = savedData.escapeCount;
+      updateStatusBar();
+
+      if (savedData.sceneId === 'TITLE' || savedData.sceneId === 'GAMEOVER' || savedData.sceneId === 'ENDING') {
+        showTitle();
+      } else if (savedData.sceneId === 'ending.mp3') {
+        showMp3Screen();
+      } else if (SCENES[savedData.sceneId]) {
+        playScene(savedData.sceneId);
+      } else {
+        showTitle();
+      }
+      showToast('LOADED : セーブした状態から再開しました');
+    }
+
+    function resetAllState() {
+      state.deathCount = 0;
+      state.hasEarplugs = false;
+      state.usingEarplugs = false;
+      state.hasTempleAlly = false;
+      state.hasIwata = false;
+      state.cameFromHome = false;
+      state.escapeCount = 0;
+      state.inputLog = [];
+      els.konamiLog.textContent = '（なし）';
+      savedData = null;
+      try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+      updateLoadButton();
+      showTitle();
+    }
+
+    // =========================================================================
+    // イベントリスナー
+    // =========================================================================
+    els.btnStart.addEventListener('click', (e) => {
+      e.stopPropagation();
+      resetRunFlags();
+      playScene('01');
+    });
+
+    els.btnSave.addEventListener('click', (e) => {
+      e.stopPropagation();
+      saveGame();
+    });
+
+    els.btnLoad.addEventListener('click', (e) => {
+      e.stopPropagation();
+      loadGame();
+    });
+
+    els.btnResetAll.addEventListener('click', (e) => {
+      e.stopPropagation();
+      resetAllState();
+    });
+
+    els.btnToggleEarplugs.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!state.hasEarplugs) return;
+      state.usingEarplugs = !state.usingEarplugs;
+      updateStatusBar();
+    });
+
+    els.btnRetry.addEventListener('click', (e) => {
+      e.stopPropagation();
+      resetRunFlags();
+      playScene('01');
+    });
+
+    els.btnGameoverTitle.addEventListener('click', (e) => {
+      e.stopPropagation();
+      showTitle();
+    });
+
+    els.btnToCredits.addEventListener('click', (e) => {
+      e.stopPropagation();
+      playScene('24');
+    });
+
+    els.btnEndingRestart.addEventListener('click', (e) => {
+      e.stopPropagation();
+      resetAllState();
+    });
+
+    // =========================================================================
+    // 隠しコマンド判定（画面全体の左右半分クリック：右→右→左→右）
+    // =========================================================================
+    function renderKonamiLog() {
+      if (state.inputLog.length === 0) {
+        els.konamiLog.textContent = '（なし）';
+        return;
+      }
+      els.konamiLog.textContent = state.inputLog
+        .map((val) => (val === '右' ? '[R]' : '[L]'))
+        .join(' ');
+    }
+
+    els.btnResetKonami.addEventListener('click', (e) => {
+      e.stopPropagation();
+      state.inputLog = [];
+      renderKonamiLog();
+    });
+
+    document.addEventListener('click', (e) => {
+      // ボタン等のインタラクティブ要素上のクリックは除外
+      if (e.target.closest('button, video, audio, input, a')) return;
+
+      const side = e.clientX < window.innerWidth / 2 ? '左' : '右';
+      state.inputLog.push(side);
+      if (state.inputLog.length > 6) {
+        state.inputLog.shift();
+      }
+      renderKonamiLog();
+
+      // 末尾4回が「右, 右, 左, 右」か判定
+      const last4 = state.inputLog.slice(-4);
+      const matched =
+        last4.length === 4 &&
+        last4.every((val, idx) => val === SECRET_SEQUENCE[idx]);
+
+      // コマンドを入力すればいつでも取得できる
+      if (matched && !state.hasEarplugs) {
+        state.hasEarplugs = true;
+        state.inputLog = [];
+        renderKonamiLog();
+        updateStatusBar();
+        showToast('ITEM ACQUIRED : 耳栓を取得した！');
+        els.gameoverHint.classList.add('hidden');
+      }
+    });
+
+    // 初期描画
+    updateLoadButton();
+    updateStatusBar();
+  </script>
+</body>
+</html>

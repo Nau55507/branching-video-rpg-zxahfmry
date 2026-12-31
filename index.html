@@ -288,7 +288,8 @@
               if (state.hasEarplugs) {
                 playScene('04');
               } else {
-                triggerMadness();
+                // 耳栓なしで引き受けたら無条件で02b
+                playScene('02b');
               }
             }
           },

@@ -482,47 +482,10 @@
       '09': {
         file: '09.mp4',
         title: '歌う（成功）',
-        desc: '人魚が満足した。次の行動を選ぶ。',
-        choices: [
-          {
-            label: '寺に行って仲間を見つける',
-            action: () => {
-              state.hasTempleAlly = true;
-              playScene('10');
-            }
-          },
-          {
-            label: '家に帰る',
-            action: () => {
-              state.cameFromHome = true;
-              playScene('11');
-            }
-          }
-        ]
-      },
-      '10': {
-        file: '10.mp4',
-        title: '寺に行って仲間を見つける',
-        desc: '寺の仲間を取得した！次の行き先を選ぶ。',
+        desc: '人魚が満足した。次の行き先を選ぶ。',
         choices: [
           { label: '原家に行く', action: () => playScene('15') },
           { label: '韓国に行く', action: () => playScene('12') }
-        ]
-      },
-      '11': {
-        file: '11.mp4',
-        title: '家に帰る',
-        desc: '家に帰ってきた。次はどうする？',
-        choices: [
-          {
-            label: '猫',
-            action: () => {
-              state.hasIwata = true;
-              state.cameFromHome = true;
-              playScene('06b');
-            }
-          },
-          { label: '散歩', action: () => playScene('05') }
         ]
       },
       '12': {
@@ -639,8 +602,8 @@
       '22': {
         file: '22.mp4',
         title: '仲間と攻撃（正解ルート）',
-        desc: '怪盗を撃破した！MP3再生画面へ進む。',
-        onEnd: () => showMp3Screen()
+        desc: '怪盗を撃破した！エンディング動画が自動再生される。',
+        onEnd: () => playScene('24')
       },
       '23': {
         file: '23.mp4',
@@ -650,8 +613,8 @@
       },
       '24': {
         file: '24.mp4',
-        title: 'エンドロール',
-        desc: 'ending.mp3を聴き終え、エンドロールが流れた。',
+        title: 'エンディング動画',
+        desc: 'エンディング動画が流れた。',
         onEnd: () => showEnding('TRUE END（全クリ）', 'すべての謎を解き明かし、エンドロールを見終えた！')
       }
     };
@@ -1018,7 +981,7 @@
       if (savedData.sceneId === 'TITLE' || savedData.sceneId === 'GAMEOVER' || savedData.sceneId === 'ENDING') {
         showTitle();
       } else if (savedData.sceneId === 'ending.mp3') {
-        showMp3Screen();
+        playScene('24');
       } else if (SCENES[savedData.sceneId]) {
         playScene(savedData.sceneId);
       } else {

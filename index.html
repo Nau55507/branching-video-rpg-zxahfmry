@@ -104,9 +104,6 @@
       <div class="flex items-center gap-2">
         <button id="btn-hint" type="button" class="text-xs font-bold tracking-wider border border-black px-3 py-1 hover:bg-black hover:text-white transition-colors cursor-pointer">ヒント</button>
       <div class="flex items-center gap-2">
-<button id="btn-reset-all" type="button" class="text-xs font-bold tracking-wider border border-black px-3 py-1 hover:bg-black hover:text-white transition-colors cursor-pointer">
-          状態をリセット
-        </button>
       </div>
     </div>
 
@@ -240,7 +237,6 @@
     const els = {
       toast: document.getElementById('toast'),
       statusDeath: document.getElementById('status-death'),
-      btnResetAll: document.getElementById('btn-reset-all'),
       btnHint: document.getElementById('btn-hint'),
       hintPanel: document.getElementById('hint-panel'),
       hintList: document.getElementById('hint-list'),
@@ -784,11 +780,6 @@
       e.stopPropagation();
       resetRunFlags();
       playScene('01');
-    });
-
-    els.btnResetAll.addEventListener('click', (e) => {
-      e.stopPropagation();
-      resetAllState();
     });
 
     els.btnHint.addEventListener('click', (e) => {

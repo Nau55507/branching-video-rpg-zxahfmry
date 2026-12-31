@@ -72,6 +72,15 @@
     .blink-dot {
       animation: blink 1s infinite;
     }
+
+    /* 衣類デコレーション（動画に被らない左右・下部配置） */
+    .clothes-rail { display:flex; flex-direction:column; justify-content:space-around; align-items:center; padding:8px 0; }
+    .clothes-bottom { display:flex; justify-content:space-around; align-items:center; }
+    .cloth-item { width:64px; height:64px; flex:none; }
+    .cloth-item svg { width:100%; height:100%; display:block; }
+    @media (max-width:640px){ .cloth-item{ width:38px; height:38px; } }
+    .jeans-pocket { cursor:pointer; }
+    .jeans-pocket:hover { fill:rgba(255,255,255,0.25); }
   </style>
 </head>
 <body class="min-h-screen flex flex-col justify-between selection:bg-black selection:text-white">
@@ -84,28 +93,17 @@
   <!-- 上部：スイス・スタイル ミニマルステータスバー -->
   <header class="w-full border-b-2 border-black bg-white sticky top-0 z-40">
     <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-      <!-- 左側：シーン番号＆死亡カウント -->
       <div class="flex flex-wrap items-center gap-4 text-xs sm:text-sm font-bold tracking-wider">
-        <div class="flex items-center gap-1.5">
-          <span class="text-neutral-500">SCENE</span>
-          <span id="status-scene" class="px-1.5 py-0.5 border border-black bg-black text-white font-mono">TITLE</span>
-        </div>
         <div class="flex items-center gap-1.5">
           <span class="text-neutral-500">DEATH</span>
           <span id="status-death" class="font-mono text-base leading-none">0</span>
           <span class="text-neutral-400 font-mono text-xs">/ 3</span>
         </div>
       </div>
-
-      <!-- 右側：セーブ / ロード / デバッグリセット -->
       <div class="flex items-center gap-2">
-        <button id="btn-save" type="button" class="text-xs font-bold tracking-wider border border-black px-3 py-1 hover:bg-black hover:text-white transition-colors cursor-pointer">
-          セーブ
-        </button>
-        <button id="btn-load" type="button" class="text-xs font-bold tracking-wider border border-black px-3 py-1 hover:bg-black hover:text-white transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed" disabled>
-          ロード
-        </button>
-        <button id="btn-reset-all" type="button" class="text-xs font-bold tracking-wider border border-black px-3 py-1 hover:bg-black hover:text-white transition-colors cursor-pointer">
+        <button id="btn-hint" type="button" class="text-xs font-bold tracking-wider border border-black px-3 py-1 hover:bg-black hover:text-white transition-colors cursor-pointer">ヒント</button>
+      <div class="flex items-center gap-2">
+<button id="btn-reset-all" type="button" class="text-xs font-bold tracking-wider border border-black px-3 py-1 hover:bg-black hover:text-white transition-colors cursor-pointer">
           状態をリセット
         </button>
       </div>
@@ -123,28 +121,25 @@
         </button>
       </div>
     </div>
+    <div id="hint-panel" class="hidden border-t-2 border-black bg-neutral-50">
+      <div class="max-w-5xl mx-auto px-4 py-3 text-sm">
+        <p class="text-xs font-bold tracking-[0.2em] uppercase text-neutral-500 mb-2">HINT</p>
+        <ul id="hint-list" class="list-disc pl-5 space-y-1"></ul>
+        <p id="hint-empty" class="text-neutral-500">まだヒントはない。</p>
+      </div>
+    </div>
   </header>
 
   <!-- メインコンテンツエリア -->
-  <main class="flex-1 w-full max-w-4xl mx-auto px-4 py-8 sm:py-12 flex flex-col justify-center">
+  <div class="flex-1 w-full max-w-[1500px] mx-auto flex items-stretch">
+    <aside id="clothes-left" class="clothes-rail w-12 sm:w-24 flex-none"></aside>
+  <main class="flex-1 min-w-0 w-full max-w-4xl mx-auto px-2 sm:px-4 py-8 sm:py-12 flex flex-col justify-center">
 
     <!-- スタート画面 -->
-    <section id="view-title" class="border-2 border-black p-8 sm:p-14 bg-white">
-      <p class="text-xs font-bold tracking-[0.2em] uppercase text-neutral-500 mb-4">
-        INTERACTIVE BRANCHING VIDEO RPG // PROTOTYPE
-      </p>
-      <h1 class="text-3xl sm:text-5xl font-black tracking-tight leading-tight mb-6">
-        分岐動画 RPG<br>ダミープロトタイプ
-      </h1>
-      <p class="text-sm sm:text-base text-neutral-700 leading-relaxed mb-10 max-w-2xl">
-        オモコロチャンネル「副社長、休みます」風のインタラクティブ分岐動画サイト。<br>
-        動画の疑似再生が終了すると、次の選択肢がフェードインして出現します。
-      </p>
-      <div class="flex flex-wrap items-center gap-4">
-        <button id="btn-start" type="button" class="swiss-btn-primary px-8 py-4 text-sm sm:text-base font-black tracking-wider cursor-pointer">
-          ゲームスタート（01.mp4へ） →
-        </button>
-      </div>
+    <section id="view-title" class="flex items-center justify-center py-20">
+      <button id="btn-start" type="button" class="swiss-btn-primary px-10 py-5 text-base sm:text-lg font-black tracking-wider cursor-pointer">
+        ゲームスタート
+      </button>
     </section>
 
     <!-- 動画プレーヤー（実動画対応＋ダミー再生フォールバック）＆ 選択肢ビュー -->
@@ -161,8 +156,6 @@
             <div class="flex items-center gap-2 text-xs font-mono tracking-widest text-neutral-300">
               <span id="player-dot" class="inline-block w-2 h-2 bg-white blink-dot"></span>
               <span id="player-status-label">PLAYING</span>
-              <span class="text-neutral-500">|</span>
-              <span id="player-file-label">01.mp4</span>
             </div>
             <button id="btn-skip" type="button" class="border border-white/60 text-white text-xs font-bold px-3 py-1 hover:bg-white hover:text-black transition-colors cursor-pointer">
               動画をスキップ（即終了）
@@ -171,9 +164,6 @@
 
           <!-- 中央：シーン番号と動画内容説明 -->
           <div class="my-auto text-center px-2">
-            <div id="player-code" class="text-4xl sm:text-6xl font-black font-mono tracking-tighter mb-3">
-              01.mp4
-            </div>
             <h2 id="player-title" class="text-lg sm:text-2xl font-bold tracking-tight mb-2">
               説明動画
             </h2>
@@ -206,65 +196,7 @@
       </div>
     </section>
 
-    <!-- MP3再生画面（ダミー：22の後に表示） -->
-    <section id="view-mp3" class="hidden border-2 border-black p-8 sm:p-10 bg-white">
-      <audio id="real-audio" src="ending.mp3" preload="auto"></audio>
-      <div class="flex items-center justify-between gap-2 mb-6">
-        <span class="text-xs font-bold tracking-[0.2em] uppercase text-neutral-500">AUDIO TRACK // TRUE ROUTE</span>
-        <button id="btn-skip-mp3" type="button" class="swiss-btn text-xs font-bold px-3 py-1 cursor-pointer">
-          音声をスキップ（即終了）
-        </button>
-      </div>
-      <div class="flex flex-col sm:flex-row items-start sm:items-center gap-6 mb-8">
-        <div class="w-20 h-20 border-2 border-black bg-black text-white flex items-center justify-center font-mono font-black text-xl shrink-0">
-          MP3
-        </div>
-        <div>
-          <h2 class="text-2xl sm:text-3xl font-black tracking-tight mb-1">ending.mp3</h2>
-          <p class="text-sm text-neutral-600">怪盗を撃破した後に流れる音声トラック。聴き終わるとエンドロールへ進みます。</p>
-        </div>
-      </div>
-      <div class="w-full h-3 border-2 border-black bg-neutral-100 overflow-hidden mb-2">
-        <div id="mp3-progress" class="h-full bg-black w-0"></div>
-      </div>
-      <div class="flex justify-between text-xs font-mono text-neutral-500 mb-6">
-        <span id="mp3-time">00:00</span>
-        <span>00:03</span>
-      </div>
-      <div id="mp3-after" class="hidden fade-in-up">
-        <button id="btn-to-credits" type="button" class="swiss-btn-primary w-full sm:w-auto px-8 py-4 text-sm font-black tracking-wider cursor-pointer">
-          エンドロール（24.mp4）へ進む →
-        </button>
-      </div>
-    </section>
 
-    <!-- ゲームオーバー画面 -->
-    <section id="view-gameover" class="hidden border-2 border-black p-8 sm:p-12 bg-black text-white">
-      <p class="text-xs font-bold tracking-[0.25em] uppercase text-neutral-400 mb-3">
-        GAME OVER
-      </p>
-      <h2 id="gameover-title" class="text-3xl sm:text-5xl font-black tracking-tight mb-4">
-        死亡しました
-      </h2>
-      <p id="gameover-desc" class="text-sm sm:text-base text-neutral-300 leading-relaxed mb-8">
-        ゲームオーバーになりました。
-      </p>
-
-      <!-- 2回死亡後に出現するさりげないヒント -->
-      <div id="gameover-hint" class="hidden border border-white/30 bg-white/5 p-4 mb-8 text-xs sm:text-sm text-neutral-300 leading-relaxed">
-        <span class="font-bold text-white tracking-wider uppercase block mb-1">HINT</span>
-        画面の左右を…… <span class="text-neutral-400">「右 → 右 → 左 → 右」の順番でクリック／タップすると何かが起きるかもしれない。</span>
-      </div>
-
-      <div class="flex flex-wrap gap-3">
-        <button id="btn-retry" type="button" class="border-2 border-white bg-white text-black px-8 py-3.5 text-sm font-black tracking-wider hover:bg-black hover:text-white transition-colors cursor-pointer">
-          やり直す（01.mp4へ）
-        </button>
-        <button id="btn-gameover-title" type="button" class="border-2 border-white/50 text-white px-6 py-3.5 text-sm font-bold tracking-wider hover:border-white transition-colors cursor-pointer">
-          最初の画面へ
-        </button>
-      </div>
-    </section>
 
     <!-- エンディング / クリア画面 -->
     <section id="view-ending" class="hidden border-2 border-black p-8 sm:p-12 bg-white">
@@ -283,28 +215,16 @@
     </section>
 
   </main>
+    <aside id="clothes-right" class="clothes-rail w-12 sm:w-24 flex-none"></aside>
+  </div>
+  <div id="clothes-bottom" class="clothes-bottom w-full max-w-5xl mx-auto px-4 pb-4"></div>
 
-  <!-- 下部：隠しコマンド入力ログ（プロトタイプ・テスト用） -->
-  <footer class="w-full border-t border-neutral-200 bg-neutral-50">
-    <div class="max-w-5xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-end gap-2 text-[11px] font-mono text-neutral-500">
-      <div class="flex flex-wrap items-center gap-3">
-        <div class="flex items-center gap-1.5">
-          <span>入力中:</span>
-          <span id="konami-log" class="text-black font-bold">（なし）</span>
-        </div>
-        <button id="btn-reset-konami" type="button" class="border border-black text-black px-2 py-0.5 text-[10px] font-bold hover:bg-black hover:text-white transition-colors cursor-pointer">
-          コマンドリセット
-        </button>
-      </div>
-    </div>
-  </footer>
 
   <script>
     // =========================================================================
     // 定数・状態管理・DOM要素参照
     // =========================================================================
     const DUMMY_DURATION_MS = 3000;
-    const SECRET_SEQUENCE = ['右', '右', '左', '右'];
 
     const state = {
       scene: 'TITLE',
@@ -315,7 +235,9 @@
       hasIwata: false,
       cameFromHome: false,
       escapeCount: 0,
-      inputLog: [],
+      hints: [],
+      currentSceneId: 'TITLE',
+      returnScene: '01',
       isPlaying: false,
       playbackTimer: null,
       playbackRaf: null
@@ -323,30 +245,26 @@
 
     const els = {
       toast: document.getElementById('toast'),
-      statusScene: document.getElementById('status-scene'),
       statusDeath: document.getElementById('status-death'),
-      btnSave: document.getElementById('btn-save'),
-      btnLoad: document.getElementById('btn-load'),
       btnResetAll: document.getElementById('btn-reset-all'),
+      btnHint: document.getElementById('btn-hint'),
+      hintPanel: document.getElementById('hint-panel'),
+      hintList: document.getElementById('hint-list'),
+      hintEmpty: document.getElementById('hint-empty'),
       earplugsBar: document.getElementById('earplugs-bar'),
       btnToggleEarplugs: document.getElementById('btn-toggle-earplugs'),
 
       viewTitle: document.getElementById('view-title'),
       viewPlayer: document.getElementById('view-player'),
-      viewMp3: document.getElementById('view-mp3'),
-      viewGameover: document.getElementById('view-gameover'),
       viewEnding: document.getElementById('view-ending'),
 
       btnStart: document.getElementById('btn-start'),
 
       realVideo: document.getElementById('real-video'),
-      realAudio: document.getElementById('real-audio'),
       dummyOverlay: document.getElementById('dummy-overlay'),
       playerDot: document.getElementById('player-dot'),
       playerStatusLabel: document.getElementById('player-status-label'),
-      playerFileLabel: document.getElementById('player-file-label'),
       btnSkip: document.getElementById('btn-skip'),
-      playerCode: document.getElementById('player-code'),
       playerTitle: document.getElementById('player-title'),
       playerDesc: document.getElementById('player-desc'),
       playerTime: document.getElementById('player-time'),
@@ -357,25 +275,13 @@
       choicesLabel: document.getElementById('choices-label'),
       choicesButtons: document.getElementById('choices-buttons'),
 
-      btnSkipMp3: document.getElementById('btn-skip-mp3'),
-      mp3Progress: document.getElementById('mp3-progress'),
-      mp3Time: document.getElementById('mp3-time'),
-      mp3After: document.getElementById('mp3-after'),
-      btnToCredits: document.getElementById('btn-to-credits'),
 
-      gameoverTitle: document.getElementById('gameover-title'),
-      gameoverDesc: document.getElementById('gameover-desc'),
-      gameoverHint: document.getElementById('gameover-hint'),
-      btnRetry: document.getElementById('btn-retry'),
-      btnGameoverTitle: document.getElementById('btn-gameover-title'),
 
       endingLabel: document.getElementById('ending-label'),
       endingTitle: document.getElementById('ending-title'),
       endingDesc: document.getElementById('ending-desc'),
       btnEndingRestart: document.getElementById('btn-ending-restart'),
 
-      konamiLog: document.getElementById('konami-log'),
-      btnResetKonami: document.getElementById('btn-reset-konami')
     };
 
     // =========================================================================
@@ -407,13 +313,13 @@
         file: '02a.mp4',
         title: '発狂動画（1回目・通常版）',
         desc: '中の人が発狂し、それを聞いたプレイヤーは死亡した。',
-        onEnd: () => triggerDeath('発狂を聞いて死亡した。', '02a')
+        onEnd: () => die()
       },
       '02b': {
         file: '02b.mp4',
         title: '発狂動画（2回目・特別版）',
         desc: '中の人が発狂しながら、何か大事なことを伝えてきた。',
-        onEnd: () => triggerDeath('発狂を聞いて死亡した。（耳栓のヒントを得た）', '02b')
+        onEnd: () => { addHint('earplug', '耳栓はジーンズの左ポケットの中にあるらしい。'); die(); }
       },
       '03': {
         file: '03.mp4',
@@ -428,8 +334,8 @@
         title: '本編スタート',
         desc: '耳栓で発狂を無効化して引き受けた！最初の3択へ進む。',
         choices: [
-          { label: '海', action: () => playScene('07') },
-          { label: '散歩', action: () => playScene('05') },
+          { label: '海', action: () => { state.hasIwata = false; playScene('07'); } },
+          { label: '散歩', action: () => { state.hasIwata = false; playScene('05'); } },
           {
             label: '猫',
             action: () => {
@@ -477,7 +383,7 @@
         file: '08.mp4',
         title: '歌わない',
         desc: '人魚ルート失敗。',
-        onEnd: () => showGameOver('歌わなかった', '人魚の怒りに触れてゲームオーバーになった。')
+        onEnd: () => die()
       },
       '09': {
         file: '09.mp4',
@@ -501,13 +407,13 @@
         file: '13.mp4',
         title: '韓国アイドルを見に行く',
         desc: '映像が流れた後に死亡した。',
-        onEnd: () => showGameOver('韓国アイドルルート', '映像が流れた後、ゲームオーバーになった。')
+        onEnd: () => die()
       },
       '14': {
         file: '14.mp4',
         title: '魚屋に行く',
         desc: '映像が流れた後に死亡した。',
-        onEnd: () => showGameOver('魚屋ルート', '映像が流れた後、ゲームオーバーになった。')
+        onEnd: () => die()
       },
       '15': {
         file: '15.mp4',
@@ -522,7 +428,7 @@
         file: '16.mp4',
         title: '尾﨑を起こす',
         desc: '尾﨑に殺されてしまった！死亡カウントが1増える。',
-        onEnd: () => triggerDeath('尾﨑を起こして殺された。', '16')
+        onEnd: () => die()
       },
       '17': {
         file: '17.mp4',
@@ -537,7 +443,7 @@
         file: '18.mp4',
         title: 'もっと尾﨑君のお話を聞きたい',
         desc: '話が長すぎてゲームオーバーになった。',
-        onEnd: () => showGameOver('尾﨑君のお話', 'もっとお話を聞いた結果、ゲームオーバーになった。')
+        onEnd: () => die()
       },
       '19': {
         file: '19.mp4',
@@ -572,7 +478,7 @@
         file: '20.mp4',
         title: 'チクチク言葉',
         desc: '特殊な映像が流れてゲームオーバー。',
-        onEnd: () => showGameOver('チクチク言葉', '怪盗戦に敗北し、ゲームオーバーになった。')
+        onEnd: () => die()
       },
       '21': {
         file: '21.mp4',
@@ -603,7 +509,7 @@
         file: '21b.mp4',
         title: '逃げる（2回目）',
         desc: '2回目も逃げようとした。',
-        onEnd: () => showGameOver('逃げきれなかった', '2回逃げたためゲームオーバーになった。')
+        onEnd: () => die()
       },
       '22': {
         file: '22.mp4',
@@ -615,7 +521,7 @@
         file: '23.mp4',
         title: '仲間と攻撃（岩田がいるバッドルート）',
         desc: '猫ルートで岩田が仲間になっていたため、エンディングではない動画に飛ばされた！',
-        onEnd: () => showGameOver('バッドルート（岩田の罠）', '岩田を仲間にした状態で怪盗に挑んだためゲームオーバーになった。')
+        onEnd: () => die()
       },
       '24': {
         file: 'Ending.mp4',
@@ -636,12 +542,6 @@
       if (state.playbackRaf) {
         cancelAnimationFrame(state.playbackRaf);
         state.playbackRaf = null;
-      }
-      if (els.realAudio) {
-        els.realAudio.pause();
-        els.realAudio.onended = null;
-        els.realAudio.onerror = null;
-        els.realAudio.ontimeupdate = null;
       }
       if (els.realVideo) {
         els.realVideo.pause();
@@ -665,7 +565,6 @@
     }
 
     function updateStatusBar() {
-      els.statusScene.textContent = state.scene;
       els.statusDeath.textContent = String(state.deathCount);
 
       if (state.hasEarplugs) {
@@ -681,7 +580,7 @@
 
     function showView(viewEl) {
       stopTimers();
-      [els.viewTitle, els.viewPlayer, els.viewMp3, els.viewGameover, els.viewEnding].forEach((v) => {
+      [els.viewTitle, els.viewPlayer, els.viewEnding].forEach((v) => {
         v.classList.add('hidden');
         v.classList.remove('flex');
       });
@@ -717,27 +616,32 @@
       }
     }
 
-    function triggerDeath(reasonText) {
+    function addHint(id, text) {
+      if (state.hints.some((h) => h.id === id)) return;
+      state.hints.push({ id, text });
+      renderHints();
+    }
+
+    function renderHints() {
+      els.hintList.innerHTML = '';
+      state.hints.forEach((h) => {
+        const li = document.createElement('li');
+        li.textContent = h.text;
+        els.hintList.appendChild(li);
+      });
+      els.hintEmpty.classList.toggle('hidden', state.hints.length > 0);
+    }
+
+    // 死んだら説明なしで、死ぬ選択をした場面に戻る。3回目で03を流して最初から
+    function die() {
       state.deathCount += 1;
       updateStatusBar();
       if (state.deathCount >= 3) {
         playScene('03');
       } else {
-        showGameOver('死亡しました', reasonText);
+        state.escapeCount = 0;
+        playScene(state.returnScene);
       }
-    }
-
-    function showGameOver(title, desc) {
-      state.scene = 'GAMEOVER';
-      els.gameoverTitle.textContent = title;
-      els.gameoverDesc.textContent = desc;
-      if (state.deathCount >= 2 && !state.hasEarplugs) {
-        els.gameoverHint.classList.remove('hidden');
-      } else {
-        els.gameoverHint.classList.add('hidden');
-      }
-      showView(els.viewGameover);
-      updateStatusBar();
     }
 
     function showEnding(title, desc) {
@@ -753,11 +657,10 @@
       if (!scene) return;
 
       state.scene = scene.file;
+      state.currentSceneId = sceneId;
       showView(els.viewPlayer);
       updateStatusBar();
 
-      els.playerFileLabel.textContent = scene.file;
-      els.playerCode.textContent = scene.file;
       els.playerTitle.textContent = scene.title;
       els.playerDesc.textContent = scene.desc;
       els.playerStatusLabel.textContent = 'PLAYING';
@@ -789,6 +692,7 @@
             btn.textContent = choice.label;
             btn.addEventListener('click', (e) => {
               e.stopPropagation();
+              state.returnScene = state.currentSceneId;
               choice.action();
             });
             els.choicesButtons.appendChild(btn);
@@ -871,131 +775,6 @@
       });
     }
 
-    function showMp3Screen() {
-      state.scene = 'ending.mp3';
-      showView(els.viewMp3);
-      updateStatusBar();
-
-      els.mp3Progress.style.width = '0%';
-      els.mp3Time.textContent = '00:00';
-      els.mp3After.classList.add('hidden');
-
-      state.isPlaying = true;
-      const startTime = performance.now();
-
-      const finishMp3 = () => {
-        if (!state.isPlaying) return;
-        stopTimers();
-        els.mp3Progress.style.width = '100%';
-        els.mp3Time.textContent = '00:03';
-        els.mp3After.classList.remove('hidden');
-      };
-
-      els.btnSkipMp3.onclick = (e) => {
-        e.stopPropagation();
-        finishMp3();
-      };
-
-      let dummyStarted = false;
-      const startDummy = () => {
-        if (dummyStarted || !state.isPlaying) return;
-        dummyStarted = true;
-        const step = (now) => {
-          if (!state.isPlaying) return;
-          const elapsed = now - startTime;
-          const ratio = Math.min(1, elapsed / DUMMY_DURATION_MS);
-          els.mp3Progress.style.width = `${ratio * 100}%`;
-          els.mp3Time.textContent = `00:0${Math.floor(ratio * 3)}`;
-          if (ratio < 1) {
-            state.playbackRaf = requestAnimationFrame(step);
-          } else {
-            finishMp3();
-          }
-        };
-        state.playbackRaf = requestAnimationFrame(step);
-      };
-      els.realAudio.currentTime = 0;
-      els.realAudio.onended = () => finishMp3();
-      els.realAudio.onerror = () => startDummy();
-      els.realAudio.ontimeupdate = () => {
-        if (els.realAudio.duration) {
-          els.mp3Progress.style.width = (els.realAudio.currentTime / els.realAudio.duration * 100) + '%';
-          const sec = Math.floor(els.realAudio.currentTime);
-          els.mp3Time.textContent = String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
-        }
-      };
-      els.realAudio.play().catch(() => {
-        if (els.realAudio.readyState < 2) {
-          setTimeout(() => {
-            if (state.isPlaying && els.realAudio.readyState < 2) startDummy();
-          }, 1200);
-        }
-      });
-    }
-
-    // =========================================================================
-    // セーブ / ロード（インメモリ）
-    // =========================================================================
-    const SAVE_KEY = 'branching-video-rpg-save-v1';
-    let savedData = null;
-    try {
-      const raw = localStorage.getItem(SAVE_KEY);
-      if (raw) savedData = JSON.parse(raw);
-    } catch (e) { savedData = null; }
-
-    function updateLoadButton() {
-      if (savedData) {
-        els.btnLoad.disabled = false;
-      } else {
-        els.btnLoad.disabled = true;
-      }
-    }
-
-    function saveGame() {
-      // 現在のシーンIDを特定（ファイル名や状態名から逆引き）
-      let currentSceneId = state.scene;
-      if (state.scene.endsWith('.mp4')) {
-        const matched = Object.keys(SCENES).find((id) => SCENES[id].file === state.scene);
-        if (matched) currentSceneId = matched;
-      }
-      savedData = {
-        sceneId: currentSceneId,
-        deathCount: state.deathCount,
-        hasEarplugs: state.hasEarplugs,
-        usingEarplugs: state.usingEarplugs,
-        hasTempleAlly: state.hasTempleAlly,
-        hasIwata: state.hasIwata,
-        cameFromHome: state.cameFromHome,
-        escapeCount: state.escapeCount
-      };
-      try { localStorage.setItem(SAVE_KEY, JSON.stringify(savedData)); } catch (e) {}
-      updateLoadButton();
-      showToast('SAVED : 現在の状態をセーブしました');
-    }
-
-    function loadGame() {
-      if (!savedData) return;
-      state.deathCount = savedData.deathCount;
-      state.hasEarplugs = savedData.hasEarplugs;
-      state.usingEarplugs = savedData.usingEarplugs;
-      state.hasTempleAlly = savedData.hasTempleAlly;
-      state.hasIwata = savedData.hasIwata;
-      state.cameFromHome = savedData.cameFromHome;
-      state.escapeCount = savedData.escapeCount;
-      updateStatusBar();
-
-      if (savedData.sceneId === 'TITLE' || savedData.sceneId === 'GAMEOVER' || savedData.sceneId === 'ENDING') {
-        showTitle();
-      } else if (savedData.sceneId === 'ending.mp3') {
-        playScene('24');
-      } else if (SCENES[savedData.sceneId]) {
-        playScene(savedData.sceneId);
-      } else {
-        showTitle();
-      }
-      showToast('LOADED : セーブした状態から再開しました');
-    }
-
     function resetAllState() {
       state.deathCount = 0;
       state.hasEarplugs = false;
@@ -1004,11 +783,9 @@
       state.hasIwata = false;
       state.cameFromHome = false;
       state.escapeCount = 0;
-      state.inputLog = [];
-      els.konamiLog.textContent = '（なし）';
-      savedData = null;
-      try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
-      updateLoadButton();
+      state.hints = [];
+      state.returnScene = '01';
+      renderHints();
       showTitle();
     }
 
@@ -1021,19 +798,14 @@
       playScene('01');
     });
 
-    els.btnSave.addEventListener('click', (e) => {
-      e.stopPropagation();
-      saveGame();
-    });
-
-    els.btnLoad.addEventListener('click', (e) => {
-      e.stopPropagation();
-      loadGame();
-    });
-
     els.btnResetAll.addEventListener('click', (e) => {
       e.stopPropagation();
       resetAllState();
+    });
+
+    els.btnHint.addEventListener('click', (e) => {
+      e.stopPropagation();
+      els.hintPanel.classList.toggle('hidden');
     });
 
     els.btnToggleEarplugs.addEventListener('click', (e) => {
@@ -1043,76 +815,110 @@
       updateStatusBar();
     });
 
-    els.btnRetry.addEventListener('click', (e) => {
-      e.stopPropagation();
-      resetRunFlags();
-      playScene('01');
-    });
-
-    els.btnGameoverTitle.addEventListener('click', (e) => {
-      e.stopPropagation();
-      showTitle();
-    });
-
-    els.btnToCredits.addEventListener('click', (e) => {
-      e.stopPropagation();
-      playScene('24');
-    });
-
     els.btnEndingRestart.addEventListener('click', (e) => {
       e.stopPropagation();
       resetAllState();
     });
 
+
     // =========================================================================
-    // 隠しコマンド判定（画面全体の左右半分クリック：右→右→左→右）
+    // 衣類デコレーション：15点（ジーンズは1点だけ。左ポケットで耳栓取得）
     // =========================================================================
-    function renderKonamiLog() {
-      if (state.inputLog.length === 0) {
-        els.konamiLog.textContent = '（なし）';
-        return;
+    function clothSVG(item, idx) {
+      const c = item.color, c2 = item.color2 || '#ffffff';
+      let pattern = '';
+      let fill = c;
+      if (item.pattern) {
+        const pid = 'pat' + idx;
+        if (item.pattern === 'check') pattern = `<pattern id="${pid}" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="${c}"/><path d="M0 0H10M0 0V10" stroke="${c2}" stroke-width="2.5"/></pattern>`;
+        if (item.pattern === 'stripe') pattern = `<pattern id="${pid}" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="${c}"/><rect width="3" height="8" fill="${c2}"/></pattern>`;
+        if (item.pattern === 'polka') pattern = `<pattern id="${pid}" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="${c}"/><circle cx="3" cy="3" r="2" fill="${c2}"/><circle cx="9" cy="9" r="2" fill="${c2}"/></pattern>`;
+        if (item.pattern === 'floral') pattern = `<pattern id="${pid}" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="${c}"/><circle cx="4" cy="4" r="2.4" fill="${c2}"/><circle cx="12" cy="12" r="2.4" fill="#f6c453"/><circle cx="12" cy="4" r="1.4" fill="#7fb069"/><circle cx="4" cy="12" r="1.4" fill="#7fb069"/></pattern>`;
+        if (item.pattern === 'cord') pattern = `<pattern id="${pid}" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="${c}"/><rect width="1.6" height="5" fill="${c2}"/></pattern>`;
+        fill = `url(#${pid})`;
       }
-      els.konamiLog.textContent = state.inputLog
-        .map((val) => (val === '右' ? '[R]' : '[L]'))
-        .join(' ');
+      const stroke = 'stroke="#222" stroke-width="1.6" stroke-linejoin="round"';
+      let body = '';
+      if (item.type.startsWith('skirt')) {
+        const hem = item.type === 'skirt-long' ? 88 : (item.type === 'skirt-mini' ? 52 : 72);
+        const flare = item.type === 'skirt-long' ? 16 : 10;
+        body = `<path d="M32 14 L68 14 L${100-flare} ${hem} L${flare} ${hem} Z" fill="${fill}" ${stroke}/>`
+          + `<rect x="30" y="6" width="40" height="10" fill="${item.waist || c}" ${stroke}/>`;
+        if (item.type === 'skirt-pleat') {
+          for (let x = 26; x <= 74; x += 8) body += `<path d="M${x} 16 L${x + (x-50)*0.35} ${hem-2}" stroke="rgba(0,0,0,0.35)" stroke-width="1.4" fill="none"/>`;
+        }
+        if (item.type === 'skirt-a') body += `<path d="M18 ${hem-8} Q50 ${hem+2} 82 ${hem-8}" stroke="rgba(255,255,255,0.7)" stroke-width="2.5" fill="none"/>`;
+      } else {
+        const legBottom = item.type === 'shorts' ? 58 : 92;
+        const wide = item.type === 'wide' ? 6 : 0;
+        body = `<path d="M28 8 L72 8 L${76+wide} ${legBottom} L56 ${legBottom} L50 34 L44 ${legBottom} L${24-wide} ${legBottom} Z" fill="${fill}" ${stroke}/>`
+          + `<rect x="28" y="8" width="44" height="9" fill="${item.waist || c}" ${stroke}/>`
+          + `<circle cx="50" cy="12.5" r="1.8" fill="#ddd" stroke="#222" stroke-width="0.8"/>`
+          + `<path d="M50 17 L50 30" stroke="rgba(0,0,0,0.4)" stroke-width="1.4"/>`;
+        if (item.type === 'cargo') {
+          body += `<rect x="27" y="52" width="13" height="14" fill="rgba(0,0,0,0.12)" ${stroke}/><rect x="60" y="52" width="13" height="14" fill="rgba(0,0,0,0.12)" ${stroke}/>`;
+        }
+        if (item.type === 'jeans') {
+          // ポケット（画面左が左ポケット）。左ポケットだけクリック可能
+          body += `<path d="M29 18 L42 18 L42 30 Q35 34 29 29 Z" fill="rgba(255,255,255,0.08)" stroke="#e08a2e" stroke-width="1.6" stroke-dasharray="3 2"/>`
+            + `<path d="M71 18 L58 18 L58 30 Q65 34 71 29 Z" fill="rgba(255,255,255,0.08)" stroke="#e08a2e" stroke-width="1.6" stroke-dasharray="3 2"/>`
+            + `<path d="M28 17 L72 17" stroke="#e08a2e" stroke-width="1.4" stroke-dasharray="3 2"/>`
+            + `<path class="jeans-pocket" data-jeans-pocket="1" d="M27 16 L44 16 L44 34 Q34 38 27 31 Z" fill="transparent" stroke="none"><title></title></path>`;
+        } else if (item.type !== 'shorts') {
+          body += `<path d="M30 18 Q38 24 42 20 M70 18 Q62 24 58 20" stroke="rgba(0,0,0,0.35)" stroke-width="1.3" fill="none"/>`;
+        }
+      }
+      return `<svg viewBox="0 0 100 100" aria-hidden="true"><defs>${pattern}</defs>${body}</svg>`;
     }
 
-    els.btnResetKonami.addEventListener('click', (e) => {
-      e.stopPropagation();
-      state.inputLog = [];
-      renderKonamiLog();
-    });
+    const CLOTHES = [
+      { type:'slacks', color:'#3a3a3a' },
+      { type:'skirt-pleat', color:'#b03a48' },
+      { type:'shorts', color:'#e8c547' },
+      { type:'check', pattern:'check', color:'#e8e3d8', color2:'#7a4a2b' },
+      { type:'skirt-a', color:'#2e7d6b' },
+      { type:'cargo', color:'#6b7c4f' },
+      { type:'skirt-floral', type2:'skirt', pattern:'floral', color:'#f3d9e2' },
+      { type:'jeans', color:'#2b4c7e', waist:'#24406a' },
+      { type:'stripe', pattern:'stripe', color:'#f2f2f2', color2:'#c0392b' },
+      { type:'skirt-long', color:'#5b4a8a' },
+      { type:'cord', pattern:'cord', color:'#8a5a33', color2:'#6e4525' },
+      { type:'skirt-mini', color:'#e2703a' },
+      { type:'wide', color:'#d9d3c3' },
+      { type:'polka', pattern:'polka', color:'#274156', color2:'#f6e7c1' },
+      { type:'skirt-pleat', color:'#20242a' }
+    ];
+    // skirt-floral はスカートとして描く
+    CLOTHES[6].type = 'skirt-a';
 
-    document.addEventListener('click', (e) => {
-      // ボタン等のインタラクティブ要素上のクリックは除外
-      if (e.target.closest('button, video, audio, input, a')) return;
-
-      const side = e.clientX < window.innerWidth / 2 ? '左' : '右';
-      state.inputLog.push(side);
-      if (state.inputLog.length > 6) {
-        state.inputLog.shift();
+    function renderClothes() {
+      const rails = [
+        document.getElementById('clothes-left'),
+        document.getElementById('clothes-right'),
+        document.getElementById('clothes-bottom')
+      ];
+      CLOTHES.forEach((item, i) => {
+        const div = document.createElement('div');
+        div.className = 'cloth-item';
+        div.innerHTML = clothSVG(item, i);
+        rails[Math.floor(i / 5)].appendChild(div);
+      });
+      const pocket = document.querySelector('[data-jeans-pocket]');
+      if (pocket) {
+        pocket.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (!state.hasEarplugs) {
+            state.hasEarplugs = true;
+            updateStatusBar();
+            showToast('耳栓を取得した！');
+          }
+        });
       }
-      renderKonamiLog();
-
-      // 末尾4回が「右, 右, 左, 右」か判定
-      const last4 = state.inputLog.slice(-4);
-      const matched =
-        last4.length === 4 &&
-        last4.every((val, idx) => val === SECRET_SEQUENCE[idx]);
-
-      // コマンドを入力すればいつでも取得できる
-      if (matched && !state.hasEarplugs) {
-        state.hasEarplugs = true;
-        state.inputLog = [];
-        renderKonamiLog();
-        updateStatusBar();
-        showToast('ITEM ACQUIRED : 耳栓を取得した！');
-        els.gameoverHint.classList.add('hidden');
-      }
-    });
+    }
 
     // 初期描画
-    updateLoadButton();
+    renderClothes();
+    renderHints();
     updateStatusBar();
   </script>
 </body>

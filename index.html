@@ -560,7 +560,7 @@
             action: () => {
               state.escapeCount += 1;
               if (state.escapeCount >= 2) {
-                showGameOver('逃げきれなかった', '2回逃げたためゲームオーバーになった。');
+                playScene('21b');
               } else {
                 playScene('21');
               }
@@ -594,10 +594,16 @@
             label: '逃げる',
             action: () => {
               state.escapeCount += 1;
-              showGameOver('逃げきれなかった', '2回逃げたためゲームオーバーになった。');
+              playScene('21b');
             }
           }
         ]
+      },
+      '21b': {
+        file: '21b.mp4',
+        title: '逃げる（2回目）',
+        desc: '2回目も逃げようとした。',
+        onEnd: () => showGameOver('逃げきれなかった', '2回逃げたためゲームオーバーになった。')
       },
       '22': {
         file: '22.mp4',
